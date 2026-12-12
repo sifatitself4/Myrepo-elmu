@@ -1,0 +1,192 @@
+{
+  "entities": {
+    "UniverseConfig": {
+      "title": "UniverseConfig",
+      "description": "Curated universe settings and letters managed by Sifat Ahmed.",
+      "type": "object",
+      "properties": {
+        "published": { "type": "boolean" },
+        "welcomeSubtitle": { "type": "string" },
+        "anniversaryDateIso": { "type": "string" },
+        "anniversaryTitle": { "type": "string" },
+        "proposalLetter": { "type": "string" },
+        "finalLetter": { "type": "string" },
+        "musicTrackTitle": { "type": "string" },
+        "aiPersonaNotes": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["published", "welcomeSubtitle", "anniversaryDateIso", "anniversaryTitle", "proposalLetter", "finalLetter", "musicTrackTitle", "aiPersonaNotes", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "MemoryItem": {
+      "title": "MemoryItem",
+      "description": "A romantic memory entry in the Memory Museum.",
+      "type": "object",
+      "properties": {
+        "section": { "type": "string", "enum": ["PHOTOGRAPHS", "FAVOURITE_MOMENTS", "CONVERSATIONS", "FUNNY_MEMORIES", "IMPORTANT_DATES", "PERSONAL_LETTERS", "UNFORGETTABLE"] },
+        "title": { "type": "string" },
+        "caption": { "type": "string" },
+        "dateLabel": { "type": "string" },
+        "personalMessage": { "type": "string" },
+        "imageData": { "type": "string" },
+        "audioData": { "type": "string" },
+        "audioDurationSec": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["section", "title", "caption", "dateLabel", "personalMessage", "audioDurationSec", "published", "ownerId", "createdAt", "updatedAt"]
+    },
+    "SurpriseItem": {
+      "title": "SurpriseItem",
+      "description": "A romantic surprise or Seven Doors content managed by Sifat.",
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["LETTER", "COMPLIMENT", "FUNNY", "KISS", "HIDDEN", "MEMORY_NOTE", "DOOR_CONTENT"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "doorNumber": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["kind", "title", "message", "doorNumber", "published", "ownerId", "createdAt", "updatedAt"]
+    },
+    "VoiceMessage": {
+      "title": "VoiceMessage",
+      "description": "A voice message in Voice of Sifat.",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string", "enum": ["GOOD_MORNING", "GOODNIGHT", "MISS_YOU", "ROMANTIC", "COMFORTING", "BIRTHDAY", "SURPRISE"] },
+        "title": { "type": "string" },
+        "caption": { "type": "string" },
+        "durationSec": { "type": "integer" },
+        "audioData": { "type": "string" },
+        "sourceKind": { "type": "string", "enum": ["ACTUAL_RECORDING", "TEXT_NOTE"] },
+        "published": { "type": "boolean" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["category", "title", "caption", "durationSec", "sourceKind", "published", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AiMemoryItem": {
+      "title": "AiMemoryItem",
+      "description": "Relationship memory explicitly approved by Sifat for Sifat AI.",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "approvedForAi": { "type": "boolean" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["category", "title", "content", "approvedForAi", "ownerId", "createdAt", "updatedAt"]
+    },
+    "UserProgress": {
+      "title": "UserProgress",
+      "description": "Safe private progress and privacy preferences for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "currentChapter": { "type": "integer" },
+        "kissesCount": { "type": "integer" },
+        "dateProposalAccepted": { "type": "boolean" },
+        "proposalChoice": { "type": "string", "enum": ["NONE", "YES_FOREVER", "NEED_TIME"] },
+        "quizBestScore": { "type": "integer" },
+        "visitCount": { "type": "integer" },
+        "reducedMotion": { "type": "boolean" },
+        "aiMemoryEnabled": { "type": "boolean" },
+        "aiVoiceOutputEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "currentChapter", "kissesCount", "dateProposalAccepted", "proposalChoice", "quizBestScore", "visitCount", "reducedMotion", "aiMemoryEnabled", "aiVoiceOutputEnabled", "createdAt", "updatedAt"]
+    },
+    "DatePlan": {
+      "title": "DatePlan",
+      "description": "Private date selections created by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateLabel": { "type": "string" },
+        "timeLabel": { "type": "string" },
+        "location": { "type": "string" },
+        "activity": { "type": "string" },
+        "notes": { "type": "string" },
+        "confirmed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateLabel", "timeLabel", "location", "activity", "notes", "confirmed", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Private conversation message with Sifat AI.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "model"] },
+        "text": { "type": "string" },
+        "personalityMode": { "type": "string", "enum": ["ROMANTIC", "FUNNY", "CARING", "MIDNIGHT"] },
+        "clientTimestampMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "text", "personalityMode", "clientTimestampMs", "createdAt"]
+    },
+    "UserAiNote": {
+      "title": "UserAiNote",
+      "description": "Optional private conversation memory note controlled by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/universe_config/{configId}": {
+      "schema": { "$ref": "#/entities/UniverseConfig" },
+      "description": "Global curated universe settings and romantic letters managed by Sifat."
+    },
+    "/universe_memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/MemoryItem" },
+      "description": "Memory Museum entries curated by Sifat."
+    },
+    "/universe_surprises/{surpriseId}": {
+      "schema": { "$ref": "#/entities/SurpriseItem" },
+      "description": "Surprise Me and Seven Doors items managed by Sifat."
+    },
+    "/universe_voices/{voiceId}": {
+      "schema": { "$ref": "#/entities/VoiceMessage" },
+      "description": "Voice of Sifat recordings and notes managed by Sifat."
+    },
+    "/ai_memories/{aiMemoryId}": {
+      "schema": { "$ref": "#/entities/AiMemoryItem" },
+      "description": "Approved relationship memories used by Sifat AI."
+    },
+    "/users/{userId}/universe_state/{stateId}": {
+      "schema": { "$ref": "#/entities/UserProgress" },
+      "description": "Private user progress and accessibility/AI privacy toggles."
+    },
+    "/users/{userId}/date_plans/{planId}": {
+      "schema": { "$ref": "#/entities/DatePlan" },
+      "description": "Private date plans saved by the authenticated user."
+    },
+    "/users/{userId}/chat_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Private Sifat AI conversation history."
+    },
+    "/users/{userId}/user_ai_notes/{noteId}": {
+      "schema": { "$ref": "#/entities/UserAiNote" },
+      "description": "Optional private conversation memory notes."
+    }
+  }
+}

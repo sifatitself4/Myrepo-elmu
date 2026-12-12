@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Nourinverse</string>
+    <string name="tagline">A universe created just for you.</string>
+    <string name="error_auth_required">Please sign in with Google to enter Nourinverse.</string>
+</resources>

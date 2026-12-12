@@ -1,0 +1,6 @@
+{
+  "name": "Nourinverse",
+  "description": "A personalized romantic interactive universe created by Sifat Ahmed for Nourin Binte Elma, featuring interactive chapters, a Memory Museum, and Sifat AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

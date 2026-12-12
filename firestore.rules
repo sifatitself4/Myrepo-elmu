@@ -1,0 +1,308 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Pure token check without DB reads (safe for list queries)
+    function isAdminEmail() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'kaisursifat999@gmail.com';
+    }
+
+    // Full admin check for get/create/update/delete
+    function isAdmin() {
+      return isAdminEmail() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // Admin marker documents (managed out-of-band via Console)
+    match /admins/{adminUid} {
+      allow get: if isOwner(adminUid) && isValidId(adminUid);
+      allow list, create, update, delete: if false;
+    }
+
+    function isValidUniverseConfig(data) {
+      return data.published is bool &&
+        data.welcomeSubtitle is string && data.welcomeSubtitle.size() >= 1 && data.welcomeSubtitle.size() <= 300 &&
+        data.anniversaryDateIso is string && data.anniversaryDateIso.size() <= 32 &&
+        data.anniversaryTitle is string && data.anniversaryTitle.size() <= 120 &&
+        data.proposalLetter is string && data.proposalLetter.size() <= 4000 &&
+        data.finalLetter is string && data.finalLetter.size() <= 4000 &&
+        data.musicTrackTitle is string && data.musicTrackTitle.size() <= 120 &&
+        data.aiPersonaNotes is string && data.aiPersonaNotes.size() <= 1500 &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /universe_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId) && (configId == 'main' || isAdmin());
+      allow list: if isAdminEmail();
+      allow create: if isAdmin() &&
+        isValidId(configId) &&
+        incoming().keys().hasAll(['published', 'welcomeSubtitle', 'anniversaryDateIso', 'anniversaryTitle', 'proposalLetter', 'finalLetter', 'musicTrackTitle', 'aiPersonaNotes', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['published', 'welcomeSubtitle', 'anniversaryDateIso', 'anniversaryTitle', 'proposalLetter', 'finalLetter', 'musicTrackTitle', 'aiPersonaNotes', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        incoming().updatedBy == request.auth.uid &&
+        isValidUniverseConfig(incoming());
+      allow update: if isSignedIn() &&
+        isValidUniverseConfig(incoming()) &&
+        isAdmin() &&
+        isValidId(configId) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['published', 'welcomeSubtitle', 'anniversaryDateIso', 'anniversaryTitle', 'proposalLetter', 'finalLetter', 'musicTrackTitle', 'aiPersonaNotes', 'updatedBy', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    function isValidMemoryItem(data) {
+      return data.section in ['PHOTOGRAPHS', 'FAVOURITE_MOMENTS', 'CONVERSATIONS', 'FUNNY_MEMORIES', 'IMPORTANT_DATES', 'PERSONAL_LETTERS', 'UNFORGETTABLE'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.caption is string && data.caption.size() <= 300 &&
+        data.dateLabel is string && data.dateLabel.size() <= 60 &&
+        data.personalMessage is string && data.personalMessage.size() >= 1 && data.personalMessage.size() <= 3000 &&
+        (!('imageData' in data) || (data.imageData is string && data.imageData.size() <= 200000)) &&
+        (!('audioData' in data) || (data.audioData is string && data.audioData.size() <= 250000)) &&
+        data.audioDurationSec is int && data.audioDurationSec >= 0 && data.audioDurationSec <= 300 &&
+        data.published is bool &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /universe_memories/{memoryId} {
+      allow get: if isSignedIn() && isValidId(memoryId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (isAdminEmail() || existing().published == true);
+      allow create: if isAdmin() &&
+        isValidId(memoryId) &&
+        incoming().keys().hasAll(['section', 'title', 'caption', 'dateLabel', 'personalMessage', 'audioDurationSec', 'published', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['section', 'title', 'caption', 'dateLabel', 'personalMessage', 'imageData', 'audioData', 'audioDurationSec', 'published', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().ownerId == request.auth.uid &&
+        isValidMemoryItem(incoming());
+      allow update: if isSignedIn() &&
+        isValidMemoryItem(incoming()) &&
+        isAdmin() &&
+        isValidId(memoryId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['section', 'title', 'caption', 'dateLabel', 'personalMessage', 'imageData', 'audioData', 'audioDurationSec', 'published', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(memoryId);
+    }
+
+    function isValidSurpriseItem(data) {
+      return data.kind in ['LETTER', 'COMPLIMENT', 'FUNNY', 'KISS', 'HIDDEN', 'MEMORY_NOTE', 'DOOR_CONTENT'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 2500 &&
+        data.doorNumber is int && data.doorNumber >= 0 && data.doorNumber <= 7 &&
+        data.published is bool &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /universe_surprises/{surpriseId} {
+      allow get: if isSignedIn() && isValidId(surpriseId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (isAdminEmail() || existing().published == true);
+      allow create: if isAdmin() &&
+        isValidId(surpriseId) &&
+        incoming().keys().hasAll(['kind', 'title', 'message', 'doorNumber', 'published', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['kind', 'title', 'message', 'doorNumber', 'published', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().ownerId == request.auth.uid &&
+        isValidSurpriseItem(incoming());
+      allow update: if isSignedIn() &&
+        isValidSurpriseItem(incoming()) &&
+        isAdmin() &&
+        isValidId(surpriseId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'title', 'message', 'doorNumber', 'published', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(surpriseId);
+    }
+
+    function isValidVoiceMessage(data) {
+      return data.category in ['GOOD_MORNING', 'GOODNIGHT', 'MISS_YOU', 'ROMANTIC', 'COMFORTING', 'BIRTHDAY', 'SURPRISE'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.caption is string && data.caption.size() <= 400 &&
+        data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 300 &&
+        (!('audioData' in data) || (data.audioData is string && data.audioData.size() <= 250000)) &&
+        data.sourceKind in ['ACTUAL_RECORDING', 'TEXT_NOTE'] &&
+        data.published is bool &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /universe_voices/{voiceId} {
+      allow get: if isSignedIn() && isValidId(voiceId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (isAdminEmail() || existing().published == true);
+      allow create: if isAdmin() &&
+        isValidId(voiceId) &&
+        incoming().keys().hasAll(['category', 'title', 'caption', 'durationSec', 'sourceKind', 'published', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['category', 'title', 'caption', 'durationSec', 'audioData', 'sourceKind', 'published', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().ownerId == request.auth.uid &&
+        isValidVoiceMessage(incoming());
+      allow update: if isSignedIn() &&
+        isValidVoiceMessage(incoming()) &&
+        isAdmin() &&
+        isValidId(voiceId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['category', 'title', 'caption', 'durationSec', 'audioData', 'sourceKind', 'published', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(voiceId);
+    }
+
+    function isValidAiMemoryItem(data) {
+      return data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 1000 &&
+        data.approvedForAi is bool &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /ai_memories/{aiMemoryId} {
+      allow get: if isSignedIn() && isValidId(aiMemoryId) && (existing().approvedForAi == true || isAdmin());
+      allow list: if isSignedIn() && (isAdminEmail() || existing().approvedForAi == true);
+      allow create: if isAdmin() &&
+        isValidId(aiMemoryId) &&
+        incoming().keys().hasAll(['category', 'title', 'content', 'approvedForAi', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['category', 'title', 'content', 'approvedForAi', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().ownerId == request.auth.uid &&
+        isValidAiMemoryItem(incoming());
+      allow update: if isSignedIn() &&
+        isValidAiMemoryItem(incoming()) &&
+        isAdmin() &&
+        isValidId(aiMemoryId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['category', 'title', 'content', 'approvedForAi', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(aiMemoryId);
+    }
+
+    // User-scoped private subcollections
+    function isValidUserProgress(data, userId) {
+      return data.userId == userId &&
+        data.currentChapter is int && data.currentChapter >= 1 && data.currentChapter <= 16 &&
+        data.kissesCount is int && data.kissesCount >= 0 && data.kissesCount <= 10000 &&
+        data.dateProposalAccepted is bool &&
+        data.proposalChoice in ['NONE', 'YES_FOREVER', 'NEED_TIME'] &&
+        data.quizBestScore is int && data.quizBestScore >= 0 && data.quizBestScore <= 100 &&
+        data.visitCount is int && data.visitCount >= 1 && data.visitCount <= 100000 &&
+        data.reducedMotion is bool &&
+        data.aiMemoryEnabled is bool &&
+        data.aiVoiceOutputEnabled is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/universe_state/{stateId} {
+      allow get: if isOwner(userId) && isValidId(stateId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(stateId) &&
+        incoming().keys().hasAll(['userId', 'currentChapter', 'kissesCount', 'dateProposalAccepted', 'proposalChoice', 'quizBestScore', 'visitCount', 'reducedMotion', 'aiMemoryEnabled', 'aiVoiceOutputEnabled', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'currentChapter', 'kissesCount', 'dateProposalAccepted', 'proposalChoice', 'quizBestScore', 'visitCount', 'reducedMotion', 'aiMemoryEnabled', 'aiVoiceOutputEnabled', 'createdAt', 'updatedAt']) &&
+        isValidUserProgress(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidUserProgress(incoming(), userId) &&
+        isValidId(stateId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['currentChapter', 'kissesCount', 'dateProposalAccepted', 'proposalChoice', 'quizBestScore', 'visitCount', 'reducedMotion', 'aiMemoryEnabled', 'aiVoiceOutputEnabled', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(stateId);
+    }
+
+    function isValidDatePlan(data, userId) {
+      return data.userId == userId &&
+        data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 60 &&
+        data.timeLabel is string && data.timeLabel.size() >= 1 && data.timeLabel.size() <= 40 &&
+        data.location is string && data.location.size() >= 1 && data.location.size() <= 160 &&
+        data.activity is string && data.activity.size() >= 1 && data.activity.size() <= 80 &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.confirmed is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/date_plans/{planId} {
+      allow get: if isOwner(userId) && isValidId(planId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(planId) &&
+        incoming().keys().hasAll(['userId', 'dateLabel', 'timeLabel', 'location', 'activity', 'notes', 'confirmed', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'dateLabel', 'timeLabel', 'location', 'activity', 'notes', 'confirmed', 'createdAt', 'updatedAt']) &&
+        isValidDatePlan(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidDatePlan(incoming(), userId) &&
+        isValidId(planId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['dateLabel', 'timeLabel', 'location', 'activity', 'notes', 'confirmed', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(planId);
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId == userId &&
+        data.role in ['user', 'model'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 6000 &&
+        data.personalityMode in ['ROMANTIC', 'FUNNY', 'CARING', 'MIDNIGHT'] &&
+        data.clientTimestampMs is int && data.clientTimestampMs >= 0 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId}/chat_messages/{messageId} {
+      allow get: if isOwner(userId) && isValidId(messageId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(messageId) &&
+        incoming().keys().hasAll(['userId', 'role', 'text', 'personalityMode', 'clientTimestampMs', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'role', 'text', 'personalityMode', 'clientTimestampMs', 'createdAt']) &&
+        isValidChatMessage(incoming(), userId);
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(messageId);
+    }
+
+    function isValidUserAiNote(data, userId) {
+      return data.userId == userId &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId}/user_ai_notes/{noteId} {
+      allow get: if isOwner(userId) && isValidId(noteId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(noteId) &&
+        incoming().keys().hasAll(['userId', 'summary', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'summary', 'createdAt']) &&
+        isValidUserAiNote(incoming(), userId);
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(noteId);
+    }
+  }
+}
